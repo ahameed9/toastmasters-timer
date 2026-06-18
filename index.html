@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Toastmasters Timer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 40px #00db22, 0 0 80px #00db22, 0 0 120px rgba(0,219,34,0.5); }
+      50% { box-shadow: 0 0 60px #00db22, 0 0 120px #00db22, 0 0 180px rgba(0,219,34,0.7); }
+    }
+    @keyframes pulse-yellow {
+      0%, 100% { box-shadow: 0 0 40px #fff36d, 0 0 80px #fff36d, 0 0 120px rgba(255,243,109,0.5); }
+      50% { box-shadow: 0 0 60px #fff36d, 0 0 120px #fff36d, 0 0 180px rgba(255,243,109,0.7); }
+    }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 40px #db0602, 0 0 80px #db0602, 0 0 120px rgba(219,6,2,0.5); }
+      50% { box-shadow: 0 0 60px #db0602, 0 0 120px #db0602, 0 0 180px rgba(219,6,2,0.7); }
+    }
+    .glow-green { animation: pulse-green 1.5s ease-in-out infinite; }
+    .glow-yellow { animation: pulse-yellow 1.5s ease-in-out infinite; }
+    .glow-red { animation: pulse-red 1.5s ease-in-out infinite; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    @media print {
+      body { background: white !important; color: black !important; }
+      .no-print { display: none !important; }
+      #log-section { break-inside: avoid; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-4">
+
+  <!-- Title -->
+  <h1 class="text-4xl font-bold mb-2 text-center" style="color: #0053e2;">Toastmasters Timer</h1>
+  <p class="text-gray-400 mb-6 text-center">Select speech type, enter speaker name, then start!</p>
+
+  <!-- Speaker Name Input -->
+  <div class="mb-4 flex gap-3 items-center no-print">
+    <label for="speaker-name" class="text-gray-300 font-semibold">Speaker:</label>
+    <input type="text" id="speaker-name" placeholder="Enter speaker's name" 
+      class="px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white w-64 focus:border-blue-500 focus:outline-none" 
+      aria-label="Speaker name">
+  </div>
+
+  <!-- Speech Type Selector -->
+  <div class="flex flex-wrap gap-3 mb-6 justify-center no-print">
+    <button onclick="setSpeechType('speech')" id="btn-speech" class="px-4 py-2 rounded-lg font-semibold border-2 border-blue-500 bg-blue-500 text-white hover:bg-blue-600 transition" aria-label="Prepared Speech 5-7 minutes">
+      🎤 Speech (5-7 min)
+    </button>
+    <button onclick="setSpeechType('evaluation')" id="btn-evaluation" class="px-4 py-2 rounded-lg font-semibold border-2 border-gray-600 text-gray-300 hover:border-blue-500 hover:text-white transition" aria-label="Evaluation 2-3 minutes">
+      📋 Evaluation (2-3 min)
+    </button>
+    <button onclick="setSpeechType('tabletopics')" id="btn-tabletopics" class="px-4 py-2 rounded-lg font-semibold border-2 border-gray-600 text-gray-300 hover:border-blue-500 hover:text-white transition" aria-label="Table Topics 1-2 minutes">
+      💬 Table Topics (1-2 min)
+    </button>
+    <button onclick="setSpeechType('custom')" id="btn-custom" class="px-4 py-2 rounded-lg font-semibold border-2 border-gray-600 text-gray-300 hover:border-blue-500 hover:text-white transition" aria-label="Custom timing">
+      ⚙️ Custom
+    </button>
+  </div>
+
+  <!-- Custom Time Inputs -->
+  <div id="custom-inputs" class="hidden mb-6 flex gap-4 items-end no-print">
+    <div>
+      <label for="custom-green" class="block text-sm text-gray-400 mb-1">Green (min)</label>
+      <input type="number" id="custom-green" value="5" min="0" step="0.5" class="w-20 px-3 py-2 bg-gray-800 border border-gray-600 rounded text-white text-center">
+    </div>
+    <div>
+      <label for="custom-yellow" class="block text-sm text-gray-400 mb-1">Yellow (min)</label>
+      <input type="number" id="custom-yellow" value="6" min="0" step="0.5" class="w-20 px-3 py-2 bg-gray-800 border border-gray-600 rounded text-white text-center">
+    </div>
+    <div>
+      <label for="custom-red" class="block text-sm text-gray-400 mb-1">Red (min)</label>
+      <input type="number" id="custom-red" value="7" min="0" step="0.5" class="w-20 px-3 py-2 bg-gray-800 border border-gray-600 rounded text-white text-center">
+    </div>
+  </div>
+
+  <!-- Timer Display -->
+  <div id="timer-display" class="text-9xl font-mono font-bold mb-4 tracking-wider" aria-live="polite" aria-atomic="true">
+    00:00
+  </div>
+
+  <!-- Timing Reference -->
+  <div id="timing-ref" class="flex gap-6 mb-6 text-lg no-print">
+    <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-green-500 inline-block"></span> <span id="ref-green">5:00</span></span>
+    <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-yellow-400 inline-block"></span> <span id="ref-yellow">6:00</span></span>
+    <span class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-red-500 inline-block"></span> <span id="ref-red">7:00</span></span>
+  </div>
+
+  <!-- Color Signal Lights -->
+  <div class="flex gap-10 mb-8 no-print">
+    <div id="light-green" class="w-40 h-40 rounded-full border-4 border-gray-700 flex items-center justify-center text-6xl transition-all duration-300" style="background-color: #1a2a1a;">🟢</div>
+    <div id="light-yellow" class="w-40 h-40 rounded-full border-4 border-gray-700 flex items-center justify-center text-6xl transition-all duration-300" style="background-color: #2a2a1a;">🟡</div>
+    <div id="light-red" class="w-40 h-40 rounded-full border-4 border-gray-700 flex items-center justify-center text-6xl transition-all duration-300" style="background-color: #2a1a1a;">🔴</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="flex gap-4 mb-4 no-print">
+    <button onclick="startTimer()" id="start-btn" class="px-8 py-3 text-xl font-bold rounded-lg text-white transition hover:opacity-90" style="background-color: #2a8703;">
+      ▶ Start
+    </button>
+    <button onclick="stopTimer()" id="stop-btn" class="px-8 py-3 text-xl font-bold rounded-lg text-white transition hover:opacity-90 hidden" style="background-color: #ea1100;">
+      ⏹ Stop
+    </button>
+    <button onclick="logAndReset()" id="log-btn" class="px-8 py-3 text-xl font-bold rounded-lg text-white transition hover:opacity-90 hidden" style="background-color: #0053e2;">
+      💾 Log & Next
+    </button>
+    <button onclick="resetTimer()" class="px-8 py-3 text-xl font-bold rounded-lg border-2 text-gray-300 border-gray-500 hover:border-white hover:text-white transition">
+      ↺ Reset
+    </button>
+  </div>
+
+  <!-- Manual Override -->
+  <div class="mb-8 flex gap-3 no-print">
+    <p class="text-gray-500 text-sm self-center mr-2">Manual:</p>
+    <button onclick="showColor('green')" class="px-4 py-2 rounded bg-green-600 hover:bg-green-500 text-white font-semibold transition">Green</button>
+    <button onclick="showColor('yellow')" class="px-4 py-2 rounded bg-yellow-500 hover:bg-yellow-400 text-gray-900 font-semibold transition">Yellow</button>
+    <button onclick="showColor('red')" class="px-4 py-2 rounded bg-red-600 hover:bg-red-500 text-white font-semibold transition">Red</button>
+    <button onclick="clearColors()" class="px-4 py-2 rounded bg-gray-700 hover:bg-gray-600 text-gray-300 font-semibold transition">Clear</button>
+  </div>
+
+  <!-- ============ TIME LOG SECTION ============ -->
+  <div id="log-section" class="w-full max-w-4xl">
+    <hr class="border-gray-700 mb-6">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-bold" style="color: #0053e2;">📋 Time Report</h2>
+      <div class="flex gap-2 no-print">
+        <button onclick="togglePresentation()" id="present-btn" class="px-4 py-2 rounded-lg font-semibold text-white transition hover:opacity-90" style="background-color: #0053e2;">
+          📺 Present Report
+        </button>
+        <button onclick="printReport()" class="px-4 py-2 rounded-lg font-semibold border border-gray-500 text-gray-300 hover:text-white hover:border-white transition">
+          🖨️ Print
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div id="summary-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div class="bg-gray-800 rounded-lg p-4 text-center">
+        <div class="text-3xl font-bold" id="stat-total">0</div>
+        <div class="text-gray-400 text-sm">Total Speakers</div>
+      </div>
+      <div class="bg-gray-800 rounded-lg p-4 text-center border-l-4" style="border-color: #2a8703;">
+        <div class="text-3xl font-bold text-green-400" id="stat-within">0</div>
+        <div class="text-gray-400 text-sm">Within Time</div>
+      </div>
+      <div class="bg-gray-800 rounded-lg p-4 text-center border-l-4" style="border-color: #ea1100;">
+        <div class="text-3xl font-bold text-red-400" id="stat-over">0</div>
+        <div class="text-gray-400 text-sm">Over Time</div>
+      </div>
+      <div class="bg-gray-800 rounded-lg p-4 text-center border-l-4" style="border-color: #ffc220;">
+        <div class="text-3xl font-bold text-yellow-400" id="stat-under">0</div>
+        <div class="text-gray-400 text-sm">Under Time</div>
+      </div>
+    </div>
+
+    <!-- Log Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left" id="log-table">
+        <thead>
+          <tr class="border-b border-gray-700">
+            <th class="py-3 px-4 text-gray-400 font-semibold">#</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold">Speaker</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold">Role</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold">Time</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold">Range</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold">Status</th>
+            <th class="py-3 px-4 text-gray-400 font-semibold no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="log-body">
+          <tr id="empty-row">
+            <td colspan="7" class="py-8 text-center text-gray-500 italic">No speakers logged yet. Start timing to add entries!</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Clear Log -->
+    <div class="mt-4 text-right no-print">
+      <button onclick="clearLog()" class="px-4 py-2 rounded text-sm text-gray-500 hover:text-red-400 transition">
+        🗑️ Clear All Entries
+      </button>
+    </div>
+  </div>
+
+  <!-- Presentation Overlay -->
+  <div id="presentation-overlay" class="fixed inset-0 bg-gray-900 z-50 hidden flex-col items-center justify-center p-8 overflow-y-auto">
+    <div class="max-w-3xl w-full">
+      <h1 class="text-5xl font-bold text-center mb-2" style="color: #0053e2;">⏱️ Timer Report</h1>
+      <p class="text-gray-400 text-center text-xl mb-8">Toastmasters Meeting Summary</p>
+      <div id="presentation-content"></div>
+      <div class="text-center mt-8">
+        <button onclick="togglePresentation()" class="px-8 py-3 text-xl font-bold rounded-lg text-white transition hover:opacity-90" style="background-color: #0053e2;">
+          ✖ Close Presentation
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p class="mt-8 text-gray-600 text-xs no-print">Built with ❤️ by Chungus 🐶 for Toastmasters</p>
+
+  <script>
+    const TIMINGS = {
+      speech:      { green: 300, yellow: 360, red: 420 },
+      evaluation:  { green: 120, yellow: 150, red: 180 },
+      tabletopics: { green: 60,  yellow: 90,  red: 120 },
+      custom:      { green: 300, yellow: 360, red: 420 },
+    };
+
+    const ROLE_LABELS = {
+      speech: '🎤 Speech',
+      evaluation: '📋 Evaluation',
+      tabletopics: '💬 Table Topics',
+      custom: '⚙️ Custom',
+    };
+
+    let currentType = 'speech';
+    let elapsed = 0;
+    let intervalId = null;
+    let running = false;
+    let timeLog = [];
+
+    function getTiming() {
+      if (currentType === 'custom') {
+        return {
+          green:  parseFloat(document.getElementById('custom-green').value) * 60,
+          yellow: parseFloat(document.getElementById('custom-yellow').value) * 60,
+          red:    parseFloat(document.getElementById('custom-red').value) * 60,
+        };
+      }
+      return TIMINGS[currentType];
+    }
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function formatMinSec(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return s === 0 ? `${m}:00` : `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function getStatus(elapsedSec, timing) {
+      if (elapsedSec > timing.red + 30) {
+        const over = elapsedSec - timing.red;
+        return { label: `❌ Over by ${formatTime(over)}`, cls: 'text-red-400', key: 'over' };
+      }
+      if (elapsedSec >= timing.red) {
+        return { label: '⚠️ At red – wrapping up', cls: 'text-red-300', key: 'within' };
+      }
+      if (elapsedSec >= timing.green) {
+        return { label: '✅ Within time', cls: 'text-green-400', key: 'within' };
+      }
+      const under = timing.green - elapsedSec;
+      return { label: `⏳ Under by ${formatTime(under)}`, cls: 'text-yellow-400', key: 'under' };
+    }
+
+    function setSpeechType(type) {
+      currentType = type;
+      ['speech', 'evaluation', 'tabletopics', 'custom'].forEach(t => {
+        const btn = document.getElementById(`btn-${t}`);
+        if (t === type) {
+          btn.classList.add('bg-blue-500', 'border-blue-500', 'text-white');
+          btn.classList.remove('border-gray-600', 'text-gray-300');
+        } else {
+          btn.classList.remove('bg-blue-500', 'border-blue-500', 'text-white');
+          btn.classList.add('border-gray-600', 'text-gray-300');
+        }
+      });
+      document.getElementById('custom-inputs').classList.toggle('hidden', type !== 'custom');
+      updateTimingRef();
+      resetTimer();
+    }
+
+    function updateTimingRef() {
+      const t = getTiming();
+      document.getElementById('ref-green').textContent = formatMinSec(t.green);
+      document.getElementById('ref-yellow').textContent = formatMinSec(t.yellow);
+      document.getElementById('ref-red').textContent = formatMinSec(t.red);
+    }
+
+    function updateDisplay() {
+      const display = document.getElementById('timer-display');
+      display.textContent = formatTime(elapsed);
+      const t = getTiming();
+      clearLightStyles();
+
+      if (elapsed >= t.red) {
+        display.style.color = '#ffffff';
+        display.style.textShadow = '0 0 20px rgba(0,0,0,0.5)';
+        activateLight('red');
+        document.body.style.backgroundColor = '#db0602';
+      } else if (elapsed >= t.yellow) {
+        display.style.color = '#000000';
+        display.style.textShadow = '0 0 20px rgba(255,255,255,0.3)';
+        activateLight('yellow');
+        document.body.style.backgroundColor = '#fff36d';
+      } else if (elapsed >= t.green) {
+        display.style.color = '#ffffff';
+        display.style.textShadow = '0 0 20px rgba(0,0,0,0.5)';
+        activateLight('green');
+        document.body.style.backgroundColor = '#00db22';
+      } else {
+        display.style.color = 'white';
+        display.style.textShadow = 'none';
+        document.body.style.backgroundColor = '#111827';
+      }
+    }
+
+    function activateLight(color) {
+      const el = document.getElementById(`light-${color}`);
+      const brightColors = { green: '#00db22', yellow: '#fff36d', red: '#db0602' };
+      const borderColors = { green: '#00db22', yellow: '#fff36d', red: '#db0602' };
+      el.style.backgroundColor = brightColors[color];
+      el.style.borderColor = borderColors[color];
+      el.style.transform = 'scale(1.15)';
+      el.classList.add(`glow-${color}`);
+    }
+
+    function clearLightStyles() {
+      ['green', 'yellow', 'red'].forEach(c => {
+        const el = document.getElementById(`light-${c}`);
+        const dimBg = { green: '#1a2a1a', yellow: '#2a2a1a', red: '#2a1a1a' };
+        el.style.backgroundColor = dimBg[c];
+        el.style.borderColor = '#374151';
+        el.style.transform = 'scale(1)';
+        el.classList.remove(`glow-${c}`);
+      });
+    }
+
+    function startTimer() {
+      if (running) return;
+      running = true;
+      document.getElementById('start-btn').classList.add('hidden');
+      document.getElementById('stop-btn').classList.remove('hidden');
+      document.getElementById('log-btn').classList.add('hidden');
+      intervalId = setInterval(() => {
+        elapsed++;
+        updateDisplay();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (!running) return;
+      running = false;
+      clearInterval(intervalId);
+      document.getElementById('start-btn').classList.remove('hidden');
+      document.getElementById('stop-btn').classList.add('hidden');
+      document.getElementById('log-btn').classList.remove('hidden');
+    }
+
+    function resetTimer() {
+      stopTimer();
+      elapsed = 0;
+      updateDisplay();
+      clearLightStyles();
+      document.body.style.backgroundColor = '#111827';
+      document.getElementById('log-btn').classList.add('hidden');
+    }
+
+    function logAndReset() {
+      const nameInput = document.getElementById('speaker-name');
+      const name = nameInput.value.trim() || `Speaker ${timeLog.length + 1}`;
+      const timing = getTiming();
+      const status = getStatus(elapsed, timing);
+
+      timeLog.push({
+        name,
+        role: ROLE_LABELS[currentType],
+        type: currentType,
+        elapsed,
+        timeStr: formatTime(elapsed),
+        range: `${formatMinSec(timing.green)} - ${formatMinSec(timing.red)}`,
+        status,
+        timing: { ...timing },
+      });
+
+      renderLog();
+      nameInput.value = '';
+      nameInput.focus();
+      resetTimer();
+    }
+
+    function deleteEntry(index) {
+      timeLog.splice(index, 1);
+      renderLog();
+    }
+
+    function renderLog() {
+      const tbody = document.getElementById('log-body');
+      if (timeLog.length === 0) {
+        tbody.innerHTML = '<tr id="empty-row"><td colspan="7" class="py-8 text-center text-gray-500 italic">No speakers logged yet.</td></tr>';
+        updateStats();
+        return;
+      }
+
+      tbody.innerHTML = timeLog.map((entry, i) => `
+        <tr class="border-b border-gray-800 hover:bg-gray-800/50 transition">
+          <td class="py-3 px-4 text-gray-500">${i + 1}</td>
+          <td class="py-3 px-4 font-semibold">${escapeHtml(entry.name)}</td>
+          <td class="py-3 px-4 text-gray-300">${entry.role}</td>
+          <td class="py-3 px-4 font-mono text-xl font-bold">${entry.timeStr}</td>
+          <td class="py-3 px-4 text-gray-400">${entry.range}</td>
+          <td class="py-3 px-4 font-semibold ${entry.status.cls}">${entry.status.label}</td>
+          <td class="py-3 px-4 no-print">
+            <button onclick="deleteEntry(${i})" class="text-gray-600 hover:text-red-400 transition" title="Remove">✖</button>
+          </td>
+        </tr>
+      `).join('');
+
+      updateStats();
+    }
+
+    function updateStats() {
+      document.getElementById('stat-total').textContent = timeLog.length;
+      document.getElementById('stat-within').textContent = timeLog.filter(e => e.status.key === 'within').length;
+      document.getElementById('stat-over').textContent = timeLog.filter(e => e.status.key === 'over').length;
+      document.getElementById('stat-under').textContent = timeLog.filter(e => e.status.key === 'under').length;
+    }
+
+    function togglePresentation() {
+      const overlay = document.getElementById('presentation-overlay');
+      const isHidden = overlay.classList.contains('hidden');
+      if (isHidden) {
+        renderPresentation();
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    function renderPresentation() {
+      const container = document.getElementById('presentation-content');
+      if (timeLog.length === 0) {
+        container.innerHTML = '<p class="text-center text-gray-400 text-2xl">No entries to present.</p>';
+        return;
+      }
+
+      const within = timeLog.filter(e => e.status.key === 'within').length;
+      const over = timeLog.filter(e => e.status.key === 'over').length;
+      const under = timeLog.filter(e => e.status.key === 'under').length;
+
+      let html = `
+        <div class="grid grid-cols-3 gap-4 mb-8">
+          <div class="bg-green-900/40 border border-green-700 rounded-xl p-6 text-center">
+            <div class="text-5xl font-bold text-green-400">${within}</div>
+            <div class="text-green-300 mt-1">Within Time</div>
+          </div>
+          <div class="bg-red-900/40 border border-red-700 rounded-xl p-6 text-center">
+            <div class="text-5xl font-bold text-red-400">${over}</div>
+            <div class="text-red-300 mt-1">Over Time</div>
+          </div>
+          <div class="bg-yellow-900/40 border border-yellow-700 rounded-xl p-6 text-center">
+            <div class="text-5xl font-bold text-yellow-400">${under}</div>
+            <div class="text-yellow-300 mt-1">Under Time</div>
+          </div>
+        </div>
+      `;
+
+      html += '<div class="space-y-4">';
+      timeLog.forEach((entry, i) => {
+        const bgMap = { within: 'bg-gray-800 border-green-600', over: 'bg-gray-800 border-red-600', under: 'bg-gray-800 border-yellow-600' };
+        html += `
+          <div class="${bgMap[entry.status.key]} border-l-4 rounded-lg p-5 flex justify-between items-center">
+            <div>
+              <div class="text-xl font-bold">${escapeHtml(entry.name)}</div>
+              <div class="text-gray-400">${entry.role} • Range: ${entry.range}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-3xl font-mono font-bold">${entry.timeStr}</div>
+              <div class="${entry.status.cls} font-semibold">${entry.status.label}</div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+
+      container.innerHTML = html;
+    }
+
+    function printReport() {
+      window.print();
+    }
+
+    function clearLog() {
+      if (timeLog.length === 0) return;
+      if (!confirm('Clear all logged entries?')) return;
+      timeLog = [];
+      renderLog();
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showColor(color) {
+      clearLightStyles();
+      activateLight(color);
+      const bgColors = { green: '#00db22', yellow: '#fff36d', red: '#db0602' };
+      const textColors = { green: '#ffffff', yellow: '#000000', red: '#ffffff' };
+      const shadows = { green: '0 0 20px rgba(0,0,0,0.5)', yellow: '0 0 20px rgba(255,255,255,0.3)', red: '0 0 20px rgba(0,0,0,0.5)' };
+      document.body.style.backgroundColor = bgColors[color];
+      const display = document.getElementById('timer-display');
+      display.style.color = textColors[color];
+      display.style.textShadow = shadows[color];
+    }
+
+    function clearColors() {
+      clearLightStyles();
+      document.body.style.backgroundColor = '#111827';
+      const display = document.getElementById('timer-display');
+      display.style.color = 'white';
+      display.style.textShadow = 'none';
+    }
+
+    // Initialize
+    updateTimingRef();
+    updateDisplay();
+    ['custom-green', 'custom-yellow', 'custom-red'].forEach(id => {
+      document.getElementById(id).addEventListener('change', updateTimingRef);
+    });
+  </script>
+</body>
+</html>
